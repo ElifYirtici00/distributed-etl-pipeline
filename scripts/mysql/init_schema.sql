@@ -1,0 +1,19 @@
+CREATE TABLE dept (
+  deptno INT PRIMARY KEY,
+  dname VARCHAR(50) NOT NULL,
+  loc VARCHAR(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE emp (
+  empno INT PRIMARY KEY,
+  ename VARCHAR(50) NOT NULL,
+  job VARCHAR(50) NOT NULL,
+  mgr INT NULL,
+  hiredate DATE NOT NULL,
+  sal DECIMAL(10,2) NOT NULL CHECK (sal >= 0),
+  comm DECIMAL(10,2) NULL CHECK (comm >= 0),
+  deptno INT NOT NULL,
+  img VARCHAR(255) NOT NULL,
+  FOREIGN KEY (deptno) REFERENCES dept(deptno),
+  FOREIGN KEY (mgr) REFERENCES emp(empno)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
