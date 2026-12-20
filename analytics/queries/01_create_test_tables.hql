@@ -1,7 +1,19 @@
 -- =====================================================
 -- 01_create_test_tables.hql
--- Test verisi icin Hive tablolarini olusturur.
--- Veri: HDFS'te /analytics-test/{dept,emp,expense}
+-- Hive tablolarini ve temiz view'lari olusturur.
+--
+-- Degiskenler (analytics/config/ altindaki ayar dosyasinda SET ile tanimlanir):
+--   db       : Hive veritabani adi       (or. analytics_test)
+--   data_dir : HDFS'teki veri klasoru    (or. /analytics-test)
+--              Icinde dept/, emp/, expense/ alt klasorleri olmali.
+--
+-- Calistirma ornegi:
+--   beeline -u jdbc:hive2:// -n $USER \
+--     -i analytics/config/test.hql \
+--     -f analytics/queries/01_create_test_tables.hql
+--
+-- Not: Gomulu modda (jdbc:hive2://) beeline --hivevar degerlerini
+-- Hive'a iletmiyor; bu yuzden degiskenleri -i ile ayar dosyasindan veriyoruz.
 --
 -- Yapi: her kaynak icin
 --   *_raw tablo -> HDFS dosyasini oldugu gibi okur
@@ -9,9 +21,8 @@
 -- Analiz sorgulari sadece view'lari (dept, emp, expense) kullanir.
 -- =====================================================
 
--- Test icin ayri bir veritabani (gercek pipeline veritabanina dokunmaz)
-CREATE DATABASE IF NOT EXISTS analytics_test;
-USE analytics_test;
+CREATE DATABASE IF NOT EXISTS ${hivevar:db};
+USE ${hivevar:db};
 
 -- ========== HAM TABLOLAR ==========
 
@@ -22,7 +33,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS dept_raw (
   loc    STRING
 )
 ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
-LOCATION '/analytics-test/dept'
+LOCATION '${hivevar:data_dir}/dept'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
 -- emp_raw: calisanlar (MySQL'den gelecek)
@@ -38,7 +49,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS emp_raw (
   img      STRING
 )
 ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
-LOCATION '/analytics-test/emp'
+LOCATION '${hivevar:data_dir}/emp'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
 -- expense_raw: harcamalar (MongoDB'den gelecek)
@@ -52,7 +63,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS expense_raw (
   payment     STRING
 )
 ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
-LOCATION '/analytics-test/expense'
+LOCATION '${hivevar:data_dir}/expense'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
 -- ========== TEMIZ VIEW'LAR (analizlerde bunlari kullaniyoruz) ==========
