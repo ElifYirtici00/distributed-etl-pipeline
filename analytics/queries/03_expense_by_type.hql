@@ -4,7 +4,7 @@
 -- Girdi: expense (MongoDB'den gelen harcamalar)
 -- Cikti: type | txn_count | total_items | total_payment | avg_payment
 -- =====================================================
-USE analytics_test;
+USE ${hivevar:db};
 
 SELECT
   type,

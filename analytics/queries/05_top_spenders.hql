@@ -4,7 +4,7 @@
 -- Girdi: expense, emp, dept
 -- Cikti: empno | ename | job | dname | salary | txn_count | total_payment
 -- =====================================================
-USE analytics_test;
+USE ${hivevar:db};
 -- Map join'i kapat: tek makinede ayri surec acmaya calisip hata veriyor (hocanin W12 Joins slaydi)
 SET hive.auto.convert.join=false;
 
