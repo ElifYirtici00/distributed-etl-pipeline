@@ -1,4 +1,9 @@
-const collection = process.env.MONGO_COLLECTION || "expenses";
+const database = process.env.MONGO_DATABASE;
+const collection = process.env.MONGO_COLLECTION;
+if (![database, collection].every(name => typeof name === "string" && /^[A-Za-z0-9_-]+$/.test(name))) {
+    throw new Error("Valid MONGO_DATABASE and MONGO_COLLECTION are required");
+}
+const target = db.getSiblingDB(database);
 
 const validator = {
     $jsonSchema: {
@@ -45,10 +50,10 @@ const options = {
     validationAction: "error"
 };
 
-if (db.getCollectionInfos({ name: collection }).length === 0) {
-    printjson(db.createCollection(collection, options));
+if (target.getCollectionInfos({ name: collection }).length === 0) {
+    printjson(target.createCollection(collection, options));
 } else {
-    printjson(db.runCommand({
+    printjson(target.runCommand({
         collMod: collection,
         ...options
     }));

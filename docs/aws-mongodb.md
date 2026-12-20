@@ -158,80 +158,76 @@ timestamps and duplicate identifiers are rejected before import.
 
 ## 8. Schema Initialization
 
-Transfer scripts/mongodb/init_schema.js to the MongoDB host.
+Set the same database and collection for initialization, import and verification.
+Both variables are required; there is no hidden collection default. Names may
+contain ASCII letters, digits, underscores and hyphens.
+
+On the EC2 host, transfer the initialization script and run:
 
 ```bash
-mongosh --host 127.0.0.1 \
--u etl_admin \
---authenticationDatabase admin \
-distributed_etl -p \
---file ~/init_schema.js
+export MONGO_DATABASE=distributed_etl
+export MONGO_COLLECTION=expenses
+mongosh --host 127.0.0.1 -u etl_admin \
+  --authenticationDatabase admin admin -p --file ~/init_schema.js
 ```
 
-Set MONGO_COLLECTION to override the default collection name.
-
-The script creates a new collection or updates the schema
-of an existing collection.
-
-Strict validation rejects documents that fail schema rules.
+The script uses these variables to create or update the target collection.
+Strict validation rejects invalid BSON field types and missing fields.
+The admin account needs schema-management privileges on the configured database.
 
 ## 9. Expense Data Preparation
 
+Install the Python dependencies, then run:
+
 ```bash
+pip install -r scripts/mongodb/requirements.txt
 python scripts/mongodb/prepare_expenses.py \
-/path/to/expense.csv \
-/tmp/expense.jsonl
+  /path/to/expense.csv /tmp/expense.jsonl
 ```
 
-The input dataset contains 176 expense records.
+Exactly 176 distinct expense records are required. Both incomplete and oversized
+datasets fail before publication. Employee and count values must fit positive
+BSON Int32 (1–2147483647). Payments must be finite, nonnegative and exactly
+representable as BSON Decimal128. The original timestamp string is preserved.
 
-Observed preparation results:
+An existing destination JSONL is invalidated before parsing; output is written to
+a temporary file in the destination directory, flushed, then atomically renamed.
+On validation or publication failure there is no usable destination file.
+The original CSV is never modified. JSONL is an optional diagnostic/export
+artifact, not a trusted import source. Do not use a previous JSONL for imports.
 
-- Validated records: 176
-- Unique identifiers: 176
+## 10. Idempotent MongoDB Import and Reconciliation
 
-Transfer the generated JSONL file securely to the EC2 host.
+Use the SSH tunnel and environment configuration from sections 11–12.
+Run the import against the original CSV (not an existing JSONL):
 
 ```bash
-scp -i /path/to/private-key.pem \
-/tmp/expense.jsonl \
-ubuntu@EC2_HOST:~/
+python scripts/mongodb/import_expenses.py \
+  /path/to/expense.csv /tmp/expense.jsonl
 ```
 
-Raw data and generated files should only be shared through
-approved team channels.
+The importer freshly validates all 176 records and writes acknowledged, ordered
+replacement upserts by deterministic _id using the configured database and
+collection. It consumes the validated in-memory documents, not stale files.
+After writing, it checks the persisted count and compares every document ID
+and all six business fields (including BSON types and Decimal128 values).
+Missing, unexpected or modified records fail the command with diagnostic counts.
+Unexpected documents are not deleted automatically.
 
-## 10. Idempotent MongoDB Import
+Writes are idempotent and transient connection failures retry at most three times.
+An import is not atomic across documents: a failure can leave partial writes;
+fix the cause and rerun against the original CSV. Authentication, validation and
+reconciliation errors are not retried automatically. Reconciliation must be
+performed without concurrent writes to the target collection.
 
-On the MongoDB server:
+Independent read-only verification:
 
 ```bash
-mongoimport \
-  --host 127.0.0.1 \
-  --port 27017 \
-  --username etl_user \
-  --authenticationDatabase distributed_etl \
-  --db distributed_etl \
-  --collection expenses \
-  --type json \
-  --file ~/expense.jsonl \
-  --mode upsert \
-  --upsertFields _id \
-  --stopOnError
+python scripts/mongodb/verify_connection.py --source /path/to/expense.csv
 ```
 
-Enter the password interactively.
-
-Upsert mode prevents repeated imports from creating duplicate
-documents with the same identifier. Matching documents may be
-replaced with their latest imported representation.
-
-Import errors stop the operation. An import is not atomic:
-some records may have been written before a failure.
-
-Inspect the error, fix the underlying problem, then retry
-the same idempotent import. Do not retry validation or
-authentication failures without correcting them first.
+Without --source the verifier still requires exactly 176 persisted records.
+With --source it also verifies all IDs, fields and BSON types.
 
 ## 11. Environment Configuration
 
@@ -305,7 +301,7 @@ The connection verifier uses a maximum of three attempts,
 connection and operation timeouts, and bounded retry delays.
 
 Authentication errors and invalid configuration fail immediately.
-Missing collections are reported rather than treated as empty data.
+Missing collections are reported rather than treated as empty data. Incorrect persisted counts return exit code 1.
 
 ## 13. Apache NiFi Integration Contract
 
@@ -316,6 +312,43 @@ read processor, such as GetMongoRecord or GetMongo.
 - Mongo collection: expenses
 - Query: {}
 - Expected source record count: 176
+
+Create a dedicated NiFi user in the configured database as the administrator
+(example names shown; do not commit the actual password):
+
+```javascript
+use distributed_etl
+db.createUser({
+    user: "nifi_reader",
+    pwd: passwordPrompt(),
+    roles: [{ role: "read", db: "distributed_etl" }]
+})
+```
+
+If the user already exists, inspect its roles with db.getUser("nifi_reader").
+Verify from the EC2 host:
+
+```bash
+mongosh --host 127.0.0.1 -u nifi_reader \
+  --authenticationDatabase distributed_etl distributed_etl -p
+```
+
+```javascript
+db.expenses.countDocuments()
+db.expenses.updateOne(
+    { _id: "nonexistent_permission_test" },
+    { $set: { test: true } },
+    { upsert: false }
+)
+```
+
+Observed on the deployed EC2 instance: read count 176, write rejected with
+Unauthorized, role read on distributed_etl. No records were changed.
+For a different deployment, use the configured database and collection names.
+Use a separate restricted SSH user with no shell sessions and local forwarding
+only to 127.0.0.1:27017; authorize only the intended client's public key and
+source IP. The NiFi flow itself is tracked separately in Issue #2.
+
 
 Use deployment-specific connection settings.
 Configure passwords with sensitive parameters.
@@ -343,7 +376,7 @@ python -m unittest discover \
 -v
 ```
 
-Observed results: 16 passing tests.
+Updated review regression suite: 26 passing tests. The expanded regression suite covers count mismatches, numeric BSON limits, stale outputs, write errors, configurable targets, and document reconciliation. Run the suite above for current results.
 
 The unit tests cover input validation, whitespace cleaning,
 data types, deterministic identifiers, duplicate detection,
@@ -370,7 +403,8 @@ MongoDB client operations are mocked in these unit tests.
 | Remote connection through SSH | PASS |
 | Connection failure with bounded retry | PASS |
 | Record count after recovery | 176 |
-| Automated unit tests | 16 passed |
+| Updated automated unit tests | 26 passed |
+| NiFi read-only permission | 176 readable; write rejected |
 
 ## 16. Operations and Troubleshooting
 
