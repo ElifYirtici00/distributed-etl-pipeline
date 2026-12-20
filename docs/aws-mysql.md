@@ -1,6 +1,6 @@
 # SWE 307 • Issue #3 • EC2-2 ve MySQL
 
-NiFi bu sunucudan emp ve dept tablolarını okur. Yükleme bir defalıktır.
+NiFi bu sunucudan emp ve dept tablolarını okur. Yükleme bir defalıktır. Bu veri setinde tam 4 departman ve 14 çalışan beklenir. Yükleme ve --verify eksik veya fazla kayıtları bağlantı kurulmadan reddeder.
 Yükleyici Ubuntu 24.04 üzerinde Bash ile çalışır. Hocanın verdiği dept.csv ve emp.csv dosyalarını repo dışında tut. Windows örneğinde bunlar Downloads altında dept (1).csv ve emp (1).csv adlarıyla bulunur.
 
 Mevcut EC2 üzerinde şema ve ilk yükleme tamamlandı. Aynı veriyi kontrol etmek için yalnızca --verify kullan. Aşağıdaki kurulum adımları yeni bir sunucu içindir.
@@ -126,14 +126,61 @@ EXIT
 
 ## 4. NiFi ekibine bağlantı testi
 
-Uzak NiFi/JDBC testi henüz yapılmadı. Aşağıdaki örnekte tünel, NiFi ile aynı makinede açılır.
+Uçtan uca NiFi testi Issue #2 kapsamındadır. Buradaki SSH yapılandırması önerilen kurulumdur.
+İlk bölümdeki yönetici anahtarını yalnızca sistem yöneticisi kullanır. NiFi ekibi
+kendi anahtar çiftini oluşturur ve yalnızca açık anahtarı (.pub) yöneticiye iletir.
+Yönetici anahtarın parmak izini ayrı kanaldan doğrular. TCP 22 kaynağını tünel
+istemcisinin güncel IP adresiyle sınırla. TCP 3306 için dışarıya izin verme.
 
-NiFi'nin çalıştığı makinede, yetkili SSH kullanıcısı kendi anahtarıyla tüneli açar.
-EC2_HOST ve KEY o makinede tanımlanmalı. Özel anahtar paylaşma. NiFi Docker'daysa
-127.0.0.1 konteyneri gösterir. Tünel NiFi ile aynı ağ ortamında çalışmalı.
+EC2 yöneticisi aşağıdaki komutla sudo yetkisi olmayan ayrı bir Linux hesabı oluşturur.
+Anahtarı eklemeden önce erişim kısıtlarını etkinleştir.
+
+```bash
+sudo adduser --disabled-password --gecos "" --shell /usr/sbin/nologin nifi_tunnel
+```
+
+Mevcut yönetici oturumunu açık tut. Aşağıdaki bloğu /etc/ssh/sshd_config
+dosyasının sonuna bir kez ekle. MaxSessions 0 kabuk ve SFTP oturumlarını kapatır.
+Yerel yönlendirme yalnızca IPv4 döngü adresindeki MySQL portuna ulaşabilir.
+
+```text
+Match User nifi_tunnel
+    AuthenticationMethods publickey
+    AllowTcpForwarding local
+    PermitOpen 127.0.0.1:3306
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitUserRC no
+    MaxSessions 0
+```
+
+Ayarları doğrula. Çıktıda maxsessions 0, allowtcpforwarding local ve
+permitopen 127.0.0.1:3306 değerlerini görmeden hizmeti yeniden yükleme.
+
+```bash
+sudo sshd -t
+sudo sshd -T -C user=nifi_tunnel,host=localhost,addr=127.0.0.1 | grep -E 'maxsessions|allowtcpforwarding|permitopen'
+```
+
+Doğrulama başarılıysa yönetici, doğrulanmış açık anahtarın bulunduğu dizinden çalıştırır.
+
+```bash
+sudo systemctl reload ssh &&
+sudo install -d -m 700 -o nifi_tunnel -g nifi_tunnel /home/nifi_tunnel/.ssh &&
+sudo install -m 600 -o nifi_tunnel -g nifi_tunnel nifi_tunnel.pub /home/nifi_tunnel/.ssh/authorized_keys
+```
+
+NiFi makinesinde kendi özel anahtarının yolunu ve EC2 adresini ayarla.
+İlk bağlantıda sunucu parmak izini doğrula. Docker kullanılıyorsa tünel NiFi
+ile aynı ağ ad alanında çalışmalı. Yerel 13306 portunu dış ağa açma.
 
 ```powershell
-ssh -i "$KEY" -o ExitOnForwardFailure=yes -N -L 127.0.0.1:13306:127.0.0.1:3306 "ubuntu@$EC2_HOST"
+$EC2_HOST = 'EC2_DNS_ADRESI'
+$TUNNEL_KEY = "$HOME/.ssh/nifi_tunnel"
+ssh -i "$TUNNEL_KEY" -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -N -L 127.0.0.1:13306:127.0.0.1:3306 "nifi_tunnel@$EC2_HOST"
 ```
 
 Tüneli açık tut. Aynı makinede ikinci terminalden test et.
@@ -168,19 +215,63 @@ python -m pip install -r scripts/mysql/requirements.txt
 python -B tests/mysql/test_mysql.py -v
 ```
 
-Aşağıdaki veritabanı testlerini EC2 üzerinde ~/aws-mysql içinde yap. Loader ortam değişkenleri tanımlıyken çalıştır. Her denemeden sonra echo $? ile kontrol et.
+11 test arasında 13 çalışan, çalışanı olmayan bir departmanın eksilmesi, fazla
+kayıt, yinelenen kimlik, geçersiz tutar, bağlantı hatası, COMMIT sırasında
+bağlantı kaybı ve satır sayısı aynı kaldığında alan uyuşmazlığı bulunur.
+COMMIT hatası birim testinde simüle edilir. Bağlantı koptuğunda sunucunun
+kesin durumunu belirlemek için yeni bağlantıda --verify çalıştır.
 
-- MYSQL_PORT=0 python load.py yapılandırma hatası verir.
-- MYSQL_PORT=43307 python load.py --verify port boşsa bağlantı hatası verir.
-- Dolu tablolarda python load.py tekrar çalıştırılınca 1062 beklenir. python load.py --verify yine başarılı olmalı.
-- Geri alma testi için ayrı, boş bir test veritabanında aynı şemayı ve loader yetkisini hazırla. Yönetici olarak test veritabanında aşağıdaki tetikleyiciyi oluştur.
+### Gerçek MySQL işlem testi
 
-```sql
-CREATE TRIGGER reject_test BEFORE INSERT ON emp FOR EACH ROW
-SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test';
+Repo kökünde, ayrı bir yerel MySQL test sunucusunda çalıştır. Bu örnekte
+yönetici Ubuntu üzerinden bağlanır. Test, yalnızca 127.0.0.1 üzerindeki boş
+swe307_pr7_test tablolarında çalışır. Her tekrar için temiz test ortamı kullan.
+Başarılı test 18 satırı inceleme için bırakır. Uygulama veritabanına dokunmaz.
+
+```bash
+sudo mysql -e 'CREATE DATABASE swe307_pr7_test'
+sudo mysql swe307_pr7_test < scripts/mysql/init_schema.sql
+sudo mysql
 ```
 
-MYSQL_DATABASE değişkenini test veritabanına ayarlayıp python load.py çalıştır.
-1644 hatası sonrası yeni bağlantıda SELECT (SELECT COUNT(*) FROM dept), COUNT(*) FROM emp;
-sonucu 0 ve 0 olmalı. Test veritabanında DROP TRIGGER reject_test; çalıştırıp aktarımı tekrarla.
-İş bitince test yetkilerini kaldır. Sunum sonrası ekip ile EC2'yi durdur veya verileri koruduktan sonra sonlandır. Kalan disk ve IP maliyetlerini kontrol et.
+```sql
+CREATE USER 'pr7test'@'localhost' IDENTIFIED BY RANDOM PASSWORD REQUIRE SSL;
+GRANT SELECT, INSERT ON swe307_pr7_test.* TO 'pr7test'@'localhost';
+EXIT
+```
+
+Etkin Python ortamında bağımlılığı kur. CSV_DIR içinde emp.csv ve dept.csv olmalı.
+
+```bash
+python -m pip install -r scripts/mysql/requirements.txt
+export MYSQL_HOST=127.0.0.1 MYSQL_PORT=3306 MYSQL_USER=pr7test MYSQL_DATABASE=swe307_pr7_test
+CSV_DIR="$HOME/aws-mysql"
+read -rs -p 'Test parolası: ' MYSQL_PASSWORD
+```
+
+Parolayı gizli isteme girdikten sonra çalıştır.
+
+```bash
+export MYSQL_PASSWORD
+python -B tests/mysql/integration_mysql.py --dir "$CSV_DIR"
+unset MYSQL_PASSWORD
+```
+
+**20 Aralık 2026 • Yerel MySQL Community Server, InnoDB, Python 3.12, TCP 43306**
+
+Bu koşu yukarıdaki EC2 8.0.46 kurulumundan ayrı bir test sunucusunda yapıldı.
+Test, CSV doğrulamasından sonra son çalışanın yabancı anahtarını değiştirir.
+Böylece 4 departman ve 13 çalışan eklendikten sonra InnoDB işlemi reddeder.
+Her aşamadaki sayım ayrı bir bağlantıdan okunur. Son adım tüm alanları karşılaştırır.
+
+```text
+MySQL 8.4.13, Connector/Python 26.10.0
+invalid deptno on employee 14: PASS errno=1452 committed(dept,emp)=(0, 0)
+invalid mgr on employee 14: PASS errno=1452 committed(dept,emp)=(0, 0)
+PASS commit (4, 14)
+duplicate: PASS errno=1062 committed(dept,emp)=(4, 14)
+PASS full verification after duplicate
+```
+
+Test sonrası tek kullanımlık sunucuyu kapat. Sunum sonrası ekip ile EC2'yi
+durdur veya verileri koruduktan sonra sonlandır. Kalan disk ve IP maliyetlerini kontrol et.

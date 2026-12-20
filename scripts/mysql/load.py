@@ -83,6 +83,10 @@ def rows(path, header):
 def batch(folder):
     departments = rows(folder / "dept.csv", DEPT)
     pending = rows(folder / "emp.csv", EMP)
+    # Both load and --verify require the complete SWE307 snapshot.
+    for filename, records, expected in (("dept.csv", departments, 4), ("emp.csv", pending, 14)):
+        if len(records) != expected:
+            raise ValueError(f"{filename}: expected {expected} rows, got {len(records)}")
     employees = {}
     while pending:
         ready = [r for r in pending.values() if r[3] is None or r[3] in employees]
