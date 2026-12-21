@@ -1,0 +1,8 @@
+{"empno": 7369, "ename": "SMITH", "job": "CLERK", "mgr": 7902, "hiredate": "1980-12-17", "sal": 800, "comm": null, "deptno": 20, "img": "smith.jpg"}
+{"empno": 7499, "ename": "ALLEN", "job": "SALESMAN", "mgr": 7698, "hiredate": "1981-02-20", "sal": 1600, "comm": 300, "deptno": 30, "img": "allen.jpg"}
+{"empno": 7839, "ename": "KING", "job": "PRESIDENT", "mgr": null, "hiredate": "1981-11-17", "sal": 5000, "comm": null, "deptno": 10, "img": "king.jpg"}
+{"empno": 7369, "ename": "SMITH", "job": "CLERK", "mgr": 7902, "hiredate": "1980-12-17", "sal": 800, "comm": null, "deptno": 20, "img": "smith.jpg"}
+{"empno": 8001, "ename": "NEGATIVE", "job": "CLERK", "mgr": 7839, "hiredate": "1990-01-01", "sal": -100, "comm": null, "deptno": 10, "img": "negative.jpg"}
+{"empno": 8002, "ename": "TEXTSAL", "job": "CLERK", "mgr": 7839, "hiredate": "1990-01-01", "sal": "abc", "comm": null, "deptno": 10, "img": "textsal.jpg"}
+{"empno": 8003, "ename": "NODEPT", "job": "CLERK", "mgr": 7839, "hiredate": "1990-01-01", "sal": 900, "comm": null, "deptno": null, "img": "nodept.jpg"}
+{"empno": 8004, "ename": "WRONGDEPT", "job": "CLERK", "mgr": 7839, "hiredate": "1990-01-01", "sal": 900, "comm": null, "deptno": 99, "img": "wrongdept.jpg"}
