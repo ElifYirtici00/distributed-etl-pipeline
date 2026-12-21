@@ -68,6 +68,7 @@ run_checks() {
   check "$1_04_expense_by_dept"     "$2" "$Q/04_expense_by_dept.hql"     "$E/04_expense_by_dept.csv"
   check "$1_05_top_spenders"        "$2" "$Q/05_top_spenders.hql"        "$E/05_top_spenders.csv"
   check "$1_06_quality_clean"       "$2" "$Q/06_data_quality_checks.hql" "$E/06_quality_clean.csv"
+  check "$1_07_row_counts"          "$2" "$Q/07_row_counts.hql"          "$E/07_row_counts.csv"
   check "$1_06_quality_bad"         "$3" "$Q/06_data_quality_checks.hql" "$E/06_quality_bad.csv"
 }
 
