@@ -51,5 +51,25 @@ with real project data:
 - Analytics integration checks: 6 PASS, 0 FAIL
 
 The exported parameterized JSON passes JSON syntax
-validation. Re-import compatibility has not been tested.
+validation. The exported flow was successfully imported into NiFi 2.13.0.
+All 11 processors and pipeline connections were restored.
+The imported flow was not executed and requires environment
+configuration before use.
 
+
+## Execution and Delivery Semantics
+
+The pipeline is designed for controlled batch execution.
+
+Source processors should be triggered once per intended
+dataset transfer. Repeated extraction may create duplicate
+HDFS records and affect Hive analytical results.
+
+Before repeating a full load, inspect existing HDFS output
+and coordinate dataset replacement with the HDFS operator.
+
+Exactly-once delivery and automatic deduplication are not
+guaranteed.
+
+Monitor processor status, queues, bulletins and failure logs.
+Inspect failed records before correcting and retrying them.
