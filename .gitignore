@@ -1,0 +1,13 @@
+
+# Environment configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
