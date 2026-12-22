@@ -440,3 +440,27 @@ Back up required data before terminating the EC2 instance.
 - https://nifi.apache.org/components/org.apache.nifi.mongodb.MongoDBControllerService/
 - https://nifi.apache.org/components/org.apache.nifi.processors.mongodb.GetMongoRecord/
 - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/EC2_GetStarted.html
+
+## Final End-to-End Integration Results
+
+The MongoDB integration was successfully validated
+through the complete distributed ETL pipeline:
+
+AWS EC2 MongoDB -> Apache NiFi -> HDFS -> Apache Hive
+
+Integration results confirmed by the NiFi and Hive team:
+
+| Verification | Result |
+|---|---|
+| MongoDB source records | 176 |
+| Hive expense records | 176 |
+| Total payment | 154976.50 |
+| SSH tunnel connectivity | Successful |
+| Read-only MongoDB authentication | Successful |
+| MongoDB-to-NiFi integration | Successful |
+| NiFi-to-HDFS integration | Successful |
+| HDFS-to-Hive integration | Successful |
+| MongoDB regression tests | 26/26 passed |
+
+The expense dataset was successfully transferred
+from AWS-hosted MongoDB to Hive without record loss.
