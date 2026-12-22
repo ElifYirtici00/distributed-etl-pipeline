@@ -144,7 +144,7 @@ links must not be committed to source control.
 
 NiFi runs on a separate WSL2 machine.
 
-The planned connection uses a private Tailscale network
+The connection uses a private Tailscale network
 and a restricted SSH tunnel. HDFS services remain bound
 to the local interface.
 
@@ -239,13 +239,53 @@ synthetic records. Production table data is not modified.
 
 ## Integration Status
 
+Status: COMPLETED AND VERIFIED (2026-12-22).
+
 Local HDFS/Hive setup, JSONL read/write, joins and all
 12 automated tests are verified.
 
-Live cross-machine NiFi data transfer and the full
-source-to-Hive record reconciliation remain pending.
+Live cross-machine NiFi data transfer from MySQL and
+MongoDB to HDFS and Hive has been successfully verified.
 
-Expected source counts are 14 employee records,
-4 department records and 176 expense records.
-Actual successful and rejected record counts must be
-verified after the ETL run.
+### Record Reconciliation
+
+| Dataset | Expected | HDFS | Hive | Status |
+|---|---:|---:|---:|---|
+| Employees | 14 | 14 | 14 | PASS |
+| Departments | 4 | 4 | 4 | PASS |
+| Expenses | 176 | 176 | 176 | PASS |
+| Total | 194 | 194 | 194 | PASS |
+
+- All 194 records contain valid JSON.
+- The HDFS errors directory contains no rejected records.
+- All 176 expense payment values are numeric and readable
+  as DECIMAL(12,2) in the swe307_26 database.
+- The MongoDB Extended JSON decimal format issue was
+  resolved by transferring standard JSON numeric values.
+- Hive SELECT, COUNT, SUM, MIN and MAX queries succeeded.
+- The three-table JOIN returned 176 records.
+- Total expense payment before and after JOIN: 154976.50.
+
+### End-to-End Analytics Verification
+
+The analytics pipeline check was executed against the
+actual NiFi-transferred HDFS data using the separate
+swe307_26_analytics database.
+
+| Test | Result |
+|---|---|
+| Row count reconciliation | PASS |
+| Data quality checks | PASS |
+| Department salary summary | PASS |
+| Expenses by type | PASS |
+| Expenses by department | PASS |
+| Top spenders | PASS |
+
+Final result: 6 PASS, 0 FAIL.
+
+The MySQL/MongoDB -> NiFi -> HDFS -> Hive -> Analytics
+pipeline has been successfully verified with the current
+project dataset.
+
+No pending integration issues were identified during
+the final verification.
