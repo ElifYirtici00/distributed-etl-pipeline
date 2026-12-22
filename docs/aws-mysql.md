@@ -126,7 +126,18 @@ EXIT
 
 ## 4. NiFi ekibine bağlantı testi
 
-Uçtan uca NiFi testi Issue #2 kapsamındadır. Buradaki SSH yapılandırması önerilen kurulumdur.
+Ekip 22 Aralık 2026'da Issue #2 kapsamında MySQL → Apache NiFi → HDFS → Hive aktarımını doğruladı.
+MySQL'deki 18 kaydın tamamı HDFS ve Hive'a ulaştı. HDFS üzerindeki `errors` dizininde reddedilen kayıt yoktu.
+
+| Tablo | MySQL | HDFS | Hive |
+|---|---:|---:|---:|
+| Çalışanlar (`emp`) | 14 | 14 | 14 |
+| Departmanlar (`dept`) | 4 | 4 | 4 |
+
+[Aktarım sonuçları ve Hive kontrolleri](hadoop-hive.md#integration-status)
+
+### SSH tüneliyle bağlantıyı tekrar test etme
+
 İlk bölümdeki yönetici anahtarını yalnızca sistem yöneticisi kullanır. NiFi ekibi
 kendi anahtar çiftini oluşturur ve yalnızca açık anahtarı (.pub) yöneticiye iletir.
 Yönetici anahtarın parmak izini ayrı kanaldan doğrular. TCP 22 kaynağını tünel
