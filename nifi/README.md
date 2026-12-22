@@ -73,3 +73,8 @@ guaranteed.
 
 Monitor processor status, queues, bulletins and failure logs.
 Inspect failed records before correcting and retrying them.
+
+## Error Handling Validation
+
+Error handling components passed configuration validation.
+Malformed-record failure routing was not tested at runtime.
