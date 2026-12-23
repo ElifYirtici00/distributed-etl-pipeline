@@ -1,0 +1,7 @@
+empno, date_time, description, type, count, payment
+7369, 2025-12-10T11:20:38.633691052, Cinema, Entertainment, 2, 80.00
+7499, 2025-12-10T11:21:17.637476665, Tea, Food, 2, 310.90
+9999, 2025-12-10T11:30:00.000000000, Phantom, Food, 2, 50.00
+7839, 2025-12-10T11:31:00.000000000, Refund, Food, 1, -50.00
+7839, 2025-12-10T11:32:00.000000000, Broken, Food, x, 10.00
+7499, , NoDate, Food, 1, 10.00
