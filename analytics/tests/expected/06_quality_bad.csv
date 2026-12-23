@@ -1,0 +1,9 @@
+emp_duplicate_empno,1
+emp_invalid_salary,1
+emp_missing_deptno,1
+emp_negative_salary,1
+emp_unknown_deptno,1
+expense_invalid_count,1
+expense_missing_date,1
+expense_negative_payment,1
+expense_unknown_empno,1
